@@ -27,3 +27,4 @@ if "$PY" -c "import playwright" 2>/dev/null; then "$PY" scripts/screenshots.py
 elif python3 -c "import playwright" 2>/dev/null; then python3 scripts/screenshots.py
 else echo "playwright not installed: skipping screenshots (pip install playwright && playwright install chromium)"; fi
 echo "done"
+"${PY:-.venv/bin/python}" scripts/whatif.py

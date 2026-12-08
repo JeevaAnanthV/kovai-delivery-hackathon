@@ -31,6 +31,22 @@ Full mission (100 drones, 200 orders, 1,000 ticks, storm from tick 100), unmodif
 More numbers, per seed and per priority, are in [docs/results/RESULTS.md](docs/results/RESULTS.md). A replay of the whole mission on a
 map, with every agent message, is in [docs/replay/index.html](docs/replay/index.html). Open it in a browser; it works offline.
 
+## Beyond the brief: what it would take to reach 200/200
+
+The submitted result uses the fleet as given. Separately, I asked the operator's question: what is the smallest fleet
+change that delivers every order? Same engine, same agents, only the fleet file changes
+([docs/results/WHATIF.md](docs/results/WHATIF.md), `python scripts/whatif.py`):
+
+| Fleet | Delivered | Crashed |
+|---|---|---|
+| As given (submitted) | 144 | 0 |
+| Same 100 drones, rebalanced to 15 / 25 / 60 | 168 | 0 |
+| Given + 30 long-range Heavies (3.5%/unit) | **200** | 0 |
+| Given + 25 long-range Heavies (1.8%/unit), every drone home | **200** | 0 |
+
+The given fleet is short of heavy lift: 96 of 200 orders weigh over 5 kg, 19 of them are beyond any Heavy's reach,
+while Speedsters end the day idle.
+
 ## Quick start
 
 Requires Python 3.10+ (the MCP SDK needs it).

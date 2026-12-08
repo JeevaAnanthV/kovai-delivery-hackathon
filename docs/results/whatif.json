@@ -1,0 +1,95 @@
+[
+ {
+  "key": "given",
+  "label": "The fleet as given",
+  "mode": "max_service",
+  "drones": 100,
+  "mix": {
+   "Speedster": 38,
+   "Standard": 28,
+   "Heavy": 34
+  },
+  "delivered": 144,
+  "crashed": 0,
+  "parked": 64,
+  "efficiency": 0.3278
+ },
+ {
+  "key": "remix_100",
+  "label": "Same 100 drones, more Heavies (15 / 25 / 60)",
+  "mode": "max_service",
+  "drones": 100,
+  "mix": {
+   "Speedster": 15,
+   "Standard": 25,
+   "Heavy": 60
+  },
+  "delivered": 168,
+  "crashed": 0,
+  "parked": 87,
+  "efficiency": 0.3054
+ },
+ {
+  "key": "plus31_heavy",
+  "label": "Given fleet + 31 Heavies",
+  "mode": "max_service",
+  "drones": 131,
+  "mix": {
+   "Speedster": 38,
+   "Standard": 28,
+   "Heavy": 65
+  },
+  "delivered": 175,
+  "crashed": 0,
+  "parked": 95,
+  "efficiency": 0.3024
+ },
+ {
+  "key": "plus20_lr35",
+  "label": "Given fleet + 20 long-range Heavies (3.5%/unit)",
+  "mode": "max_service",
+  "drones": 120,
+  "mix": {
+   "Speedster": 38,
+   "Standard": 28,
+   "Heavy": 34,
+   "HeavyLR35": 20
+  },
+  "delivered": 192,
+  "crashed": 0,
+  "parked": 83,
+  "efficiency": 0.3155
+ },
+ {
+  "key": "plus30_lr35",
+  "label": "Given fleet + 30 long-range Heavies (3.5%/unit)",
+  "mode": "max_service",
+  "drones": 130,
+  "mix": {
+   "Speedster": 38,
+   "Standard": 28,
+   "Heavy": 34,
+   "HeavyLR35": 30
+  },
+  "delivered": 200,
+  "crashed": 0,
+  "parked": 88,
+  "efficiency": 0.3188
+ },
+ {
+  "key": "plus25_lr18_home",
+  "label": "Given fleet + 25 long-range Heavies (1.8%/unit), every drone home",
+  "mode": "all_home",
+  "drones": 125,
+  "mix": {
+   "Speedster": 38,
+   "Standard": 28,
+   "Heavy": 34,
+   "HeavyLR18": 25
+  },
+  "delivered": 200,
+  "crashed": 0,
+  "parked": 0,
+  "efficiency": 0.4904
+ }
+]
