@@ -14,8 +14,9 @@ from __future__ import annotations
 class SafetyAuditor:
     name = "auditor"
 
-    def __init__(self, mcp, margin: float, fly_in: frozenset, multiplier: float):
+    def __init__(self, mcp, margin: float, fly_in: frozenset, multiplier: float, storm_reserve: bool = False):
         self.mcp = mcp
+        self.storm_reserve = storm_reserve
         self.margin = margin
         self.fly_in = sorted(fly_in)
         self.multiplier = multiplier
@@ -26,7 +27,8 @@ class SafetyAuditor:
         return {"audit.review": self.review, "audit.preflight": self.preflight}
 
     def review(self, mission: dict) -> dict:
-        verdict = self.mcp.call("validate_mission", mission=mission, margin=self.margin, multiplier=self.multiplier)
+        verdict = self.mcp.call("validate_mission", mission=mission, margin=self.margin, multiplier=self.multiplier,
+                                storm_reserve=self.storm_reserve)
         if not verdict["approved"]:
             self.rejections += 1
         return verdict

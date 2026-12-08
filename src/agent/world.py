@@ -56,6 +56,23 @@ def route_energy(rate: float, start: Sequence[float], stops: Iterable[Sequence[f
     return route_length(start, stops, return_home) * rate * multiplier
 
 
+def storm_reserve_ok(rate: float, stops: Iterable[Sequence[float]], budget: float,
+                     storm_multiplier: float = DRAIN_MULTIPLIER["STORMY"]) -> bool:
+    """True when a round trip from the hub, flown in clear weather, can turn for home through a storm from ANY point.
+
+    If a storm starts at point p after L units of clear flying, the drone needs L*rate already spent plus
+    storm_multiplier*|p|*rate to get home. Along a straight leg L grows linearly and |p| is convex, so
+    L + k*|p| is largest at a leg's ends: checking every stop (and the full round trip) checks every point.
+    """
+    pos, flown = HUB, 0.0
+    for s in stops:
+        flown += dist(pos, s)
+        pos = as_point(s)
+        if (flown + storm_multiplier * dist(pos, HUB)) * rate > budget:
+            return False
+    return (flown + dist(pos, HUB)) * rate <= budget
+
+
 def efficiency_ceiling(rate: float) -> float:
     """distance / battery for a drone flying only in clear weather: 1 / rate."""
     return 1.0 / rate

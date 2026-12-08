@@ -1,6 +1,6 @@
 """Runtime settings, read from environment variables so run_mission.py stays untouched.
 
-KOVAI_MODE       max_service (default) | all_home
+KOVAI_MODE       max_service (default) | all_home | safe
 KOVAI_MCP        inproc (default) | stdio
 KOVAI_FLY_IN     comma list of weathers drones may fly in (default: CLEAR)
 KOVAI_MARGIN     battery % kept spare at the end of every plan (default: 0.5)
@@ -26,11 +26,18 @@ class Settings:
     def allow_one_way(self) -> bool:
         return self.mode == "max_service"
 
+    @property
+    def storm_return(self) -> bool:
+        """safe mode: no drone is left in the air in bad weather. Drones at the hub wait there; drones in flight
+        come home (a medical stop is finished first only when the drone can still get home after it), and every
+        trip keeps a battery reserve big enough to fly home through a storm from any point on its route."""
+        return self.mode == "safe"
+
     @staticmethod
     def from_env() -> "Settings":
         mode = os.environ.get("KOVAI_MODE", "max_service").strip().lower()
-        if mode not in ("max_service", "all_home"):
-            raise ValueError(f"KOVAI_MODE must be max_service or all_home, got {mode!r}")
+        if mode not in ("max_service", "all_home", "safe"):
+            raise ValueError(f"KOVAI_MODE must be max_service, all_home or safe, got {mode!r}")
         transport = os.environ.get("KOVAI_MCP", "inproc").strip().lower()
         if transport not in ("inproc", "stdio"):
             raise ValueError(f"KOVAI_MCP must be inproc or stdio, got {transport!r}")

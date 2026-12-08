@@ -22,8 +22,9 @@ from ..models import Mission
 class ResourceAllocator:
     name = "allocator"
 
-    def __init__(self, margin: float, multiplier: float):
+    def __init__(self, margin: float, multiplier: float, storm_reserve: bool = False):
         self.margin = margin
+        self.storm_reserve = storm_reserve    # safe mode: every point of the route must be able to fly home in a storm
         self.multiplier = multiplier          # worst drain multiplier among the weathers we fly in
         self.classes: list[dict] = []         # from MCP energy_model
 
@@ -41,7 +42,7 @@ class ResourceAllocator:
         rate = self.cheapest_rate(order["mass"])
         if rate is None:
             return False
-        return world.route_energy(rate, world.HUB, [order["destination"]], True, self.multiplier) <= 100 - self.margin
+        return self._feasible(rate, [world.as_point(order["destination"])], True, 100 - self.margin)
 
     def propose(self, drone: dict, queue: list[dict], claimed: list[int], allow_one_way: bool,
                 exclude_seeds: Optional[list[int]] = None) -> Optional[dict]:
@@ -55,7 +56,7 @@ class ResourceAllocator:
                 if seed["id"] in excluded:
                     continue
                 stops = [world.as_point(seed["destination"])]
-                if self._energy(rate, stops, return_home) > budget:
+                if not self._feasible(rate, stops, return_home, budget):
                     continue
                 ids, load = [seed["id"]], seed["mass"]
                 for o in sorted(cands, key=lambda o: world.dist(o["destination"], seed["destination"])):
@@ -66,18 +67,24 @@ class ResourceAllocator:
                     for i in range(len(stops) + 1):
                         trial = stops[:i] + [p] + stops[i:]
                         e = self._energy(rate, trial, return_home)
-                        if e <= budget and (best is None or e < best[0]):
+                        if self._feasible(rate, trial, return_home, budget) and (best is None or e < best[0]):
                             best = (e, trial)
                     if best:
                         stops, load = best[1], load + o["mass"]
                         ids.append(o["id"])
                 length = world.route_length(world.HUB, stops, return_home)
-                return Mission(drone=drone["name"], order_ids=ids, stops=stops, return_home=return_home,
+                medical = {world.as_point(o["destination"]) for o in cands if o["id"] in ids and o["priority"] == 0}
+                return Mission(medical_stops=[s for s in stops if s in medical],drone=drone["name"], order_ids=ids, stops=stops, return_home=return_home,
                                route_length=round(length, 3), energy=round(length * rate * self.multiplier, 3),
                                battery_at_start=drone["bat"],
                                reason=(f"{len(ids)} order(s), {load:g}/{cap:g} kg, "
                                        + ("round trip" if return_home else "one-way, then parks"))).model_dump(mode="json")
         return None
+
+    def _feasible(self, rate: float, stops: list, return_home: bool, budget: float) -> bool:
+        if self.storm_reserve:
+            return return_home and world.storm_reserve_ok(rate, stops, budget)
+        return self._energy(rate, stops, return_home) <= budget
 
     def _energy(self, rate: float, stops: list, return_home: bool) -> float:
         return world.route_energy(rate, world.HUB, stops, return_home, self.multiplier)

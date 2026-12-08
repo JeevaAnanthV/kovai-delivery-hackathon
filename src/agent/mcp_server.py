@@ -67,7 +67,7 @@ def estimate_route_energy(routes: list[dict]) -> list[dict]:
 
 
 @mcp.tool()
-def validate_mission(mission: dict, margin: float, multiplier: float = 1.0) -> dict:
+def validate_mission(mission: dict, margin: float, multiplier: float = 1.0, storm_reserve: bool = False) -> dict:
     """Safety Auditor's check of a proposed trip: capacity, ownership of orders, and battery for the whole route
     (to the hub as well, unless the trip is one-way) with `margin` % spare. Uses the current world state."""
     d = _STATE.get("drones", {}).get(mission["drone"])
@@ -92,6 +92,14 @@ def validate_mission(mission: dict, margin: float, multiplier: float = 1.0) -> d
     if reserve < margin:
         return {"approved": False, "reason": f"needs {need:.1f}% + {margin}% margin, has {d['bat']:.1f}%",
                 "reserve_after": round(reserve, 2)}
+    if storm_reserve:
+        if not mission["return_home"]:
+            return {"approved": False, "reason": "safe mode: every trip must end at the hub"}
+        if not world.storm_reserve_ok(d["discharge"], mission["stops"], d["bat"] - margin):
+            return {"approved": False, "reason": "safe mode: from some point on the route the drone could not fly home through a storm",
+                    "reserve_after": round(reserve, 2)}
+        return {"approved": True, "reserve_after": round(reserve, 2),
+                "reason": f"needs {need:.1f}%, and can fly home through a storm from any point on the route"}
     return {"approved": True, "reason": f"needs {need:.1f}%, {reserve:.1f}% left at the end", "reserve_after": round(reserve, 2)}
 
 
@@ -110,9 +118,11 @@ def point_of_no_return(drone_ids: Optional[list[str]] = None, multiplier: float 
 
 @mcp.tool()
 def validate_moves(moves: list[dict], margin: float, fly_in: list[str], multiplier: float = 1.0) -> list[dict]:
-    """Pre-flight check for this tick. Each move: {drone, target: [x,y], remaining: [[x,y],...], return_home}.
+    """Pre-flight check for this tick. Each move: {drone, target: [x,y], remaining: [[x,y],...], return_home, emergency?}.
     `remaining` is the rest of the drone's route after its current target. A move is approved only when the
-    weather right now is one we fly in and the battery covers the whole remaining route plus `margin`."""
+    weather right now is one we fly in and the battery covers the whole remaining route plus `margin`.
+    An `emergency` move (safe mode: heading home, or finishing a medical stop, in bad weather) may fly in any
+    weather, but its whole remaining route is budgeted at the drain of the weather right now."""
     weather = _STATE.get("weather", "CLEAR")
     out = []
     for m in moves:
@@ -120,11 +130,13 @@ def validate_moves(moves: list[dict], margin: float, fly_in: list[str], multipli
         if d is None or d["status"] == "CRASHED":
             out.append({"drone": m["drone"], "approved": False, "reason": "unknown or crashed drone"})
             continue
-        if weather not in fly_in:
+        emergency = bool(m.get("emergency"))
+        if weather not in fly_in and not emergency:
             out.append({"drone": m["drone"], "approved": False, "reason": f"hold: {weather}"})
             continue
+        mult = max(multiplier, world.DRAIN_MULTIPLIER.get(weather, 1.0)) if emergency else multiplier
         stops = [m["target"], *m.get("remaining", [])]
-        need = world.route_energy(d["discharge"], d["pos"], stops, bool(m["return_home"]), multiplier)
+        need = world.route_energy(d["discharge"], d["pos"], stops, bool(m["return_home"]), mult)
         spare = d["bat"] - need
         ok = spare >= margin
         out.append({"drone": m["drone"], "approved": ok, "spare": round(spare, 3),

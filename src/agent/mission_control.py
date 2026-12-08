@@ -35,8 +35,9 @@ class MissionControl:
         self.mcp = MCPClient(s.mcp_transport)
         self.bus = Bus()
         self.analyst = OrderAnalyst()
-        self.allocator = ResourceAllocator(margin=s.margin, multiplier=multiplier)
-        self.auditor = SafetyAuditor(self.mcp, margin=s.margin, fly_in=s.fly_in, multiplier=multiplier)
+        self.allocator = ResourceAllocator(margin=s.margin, multiplier=multiplier, storm_reserve=s.storm_return)
+        self.auditor = SafetyAuditor(self.mcp, margin=s.margin, fly_in=s.fly_in, multiplier=multiplier,
+                                     storm_reserve=s.storm_return)
         self.dispatcher = TacticalDispatcher()
         for agent in (self.analyst, self.allocator, self.auditor, self.dispatcher):
             self.bus.register(agent.name, agent.methods())
@@ -70,9 +71,27 @@ class MissionControl:
 
         self._allocate(state, queue)
 
-        proposal = self.bus.call(ME, "dispatcher", "dispatch.propose_actions", {"drones": state["drones"]})
+        bad_weather = state["weather"] not in self.settings.fly_in
+        proposal = self.bus.call(ME, "dispatcher", "dispatch.propose_actions",
+                                 {"drones": state["drones"], "bad_weather": bad_weather,
+                                  "storm_return": self.settings.storm_return})
         verdict = self.bus.call(ME, "auditor", "audit.preflight", {"moves": proposal["moves"]})
         approved = set(verdict["approved"])
+        if self.settings.storm_return and bad_weather:
+            # A medical stop the auditor won't allow in this weather turns into a flight home instead.
+            held = {h["drone"] for h in verdict["held"]}
+            fallback = [m for m in proposal["moves"] if m.get("fallback_home") and m["drone"] in held]
+            if fallback:
+                home_moves = [{"drone": m["drone"], "target": [0.0, 0.0], "remaining": [], "return_home": False,
+                               "emergency": True, "abort": True} for m in fallback]
+                second = self.bus.call(ME, "auditor", "audit.preflight", {"moves": home_moves})
+                proposal["moves"] = [m for m in proposal["moves"] if m["drone"] not in {f["drone"] for f in fallback}] + home_moves
+                approved |= set(second["approved"])
+                verdict["held"] = [h for h in verdict["held"] if h["drone"] not in set(second["approved"])] + second["held"]
+            aborting = [m["drone"] for m in proposal["moves"] if m.get("abort") and m["drone"] in approved]
+            if aborting:
+                self.bus.call(ME, "dispatcher", "dispatch.abort_to_hub", {"drones": aborting})
+                self.log(f"⛈️  [Dispatcher] {state['weather']}: {len(aborting)} drone(s) turning back to the hub")
         if verdict["held"] and state["weather"] != self._last_weather and state["weather"] not in self.settings.fly_in:
             self.log(f"🛡️  [Auditor] {state['weather']}: holding {len(verdict['held'])} drone(s) in place until it clears")
         self._last_weather = state["weather"]

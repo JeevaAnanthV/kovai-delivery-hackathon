@@ -61,6 +61,7 @@ class Mission(BaseModel):
     route_length: float
     energy: float                              # battery % the trip needs (clear weather)
     battery_at_start: float
+    medical_stops: list[tuple[float, float]] = []   # stops that carry a medical order (safe mode finishes these first)
     reason: str = ""
 
     @field_validator("stops", mode="before")
