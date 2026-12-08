@@ -45,6 +45,7 @@ class MissionControl:
         self.model_loaded = False
         self.events: list[dict] = []
         self._nothing_for: set[tuple] = set()
+        self._last_weather = "CLEAR"
         self._seen_orders: set[int] = set()
         self._last_new_order_tick = 0
 
@@ -72,6 +73,9 @@ class MissionControl:
         proposal = self.bus.call(ME, "dispatcher", "dispatch.propose_actions", {"drones": state["drones"]})
         verdict = self.bus.call(ME, "auditor", "audit.preflight", {"moves": proposal["moves"]})
         approved = set(verdict["approved"])
+        if verdict["held"] and state["weather"] != self._last_weather and state["weather"] not in self.settings.fly_in:
+            self.log(f"🛡️  [Auditor] {state['weather']}: holding {len(verdict['held'])} drone(s) in place until it clears")
+        self._last_weather = state["weather"]
 
         actions: dict[str, dict] = {}
         for drone, a in proposal["fixed"].items():
