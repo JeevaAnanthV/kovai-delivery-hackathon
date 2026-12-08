@@ -103,7 +103,8 @@ def main() -> None:
     Baseline = load_baseline_class()
     configs = [("baseline", "Starter baseline", Baseline),
                ("max_service", "Ours: most deliveries", ours("max_service")),
-               ("all_home", "Ours: every drone home", ours("all_home"))]
+               ("all_home", "Ours: every drone home", ours("all_home")),
+               ("safe", "Ours: safe mode (storm-proof)", ours("safe"))]
     results: dict = {"official_seed": OFFICIAL_SEED, "seeds": seeds, "storm": list(STORM), "configs": {}}
     for key, label, factory in configs:
         rows = []
@@ -149,7 +150,7 @@ def write_markdown(res: dict) -> None:
         "| Configuration | Delivered | Crashed | Efficiency | Medical delivered | Drones away from hub at end |",
         "|---|---:|---:|---:|---:|---:|",
     ]
-    for k in ("baseline", "max_service", "all_home"):
+    for k in ("baseline", "max_service", "all_home", "safe"):
         r = o[k]
         lines.append(f"| {c[k]['label']} | {r['delivered']}/{r['orders']} | {r['crashed']} | {r['efficiency']:.3f} | "
                      f"{r['medical']['delivered']}/{r['medical']['total']} | {r['away_from_hub_at_end']} |")
@@ -159,22 +160,27 @@ def write_markdown(res: dict) -> None:
         "these are drones parked at a customer after a planned one-way trip, with charge left. In the baseline they",
         "are drones that stopped somewhere with no plan.",
         "",
+        "Safe mode never has a drone in the air during a storm except on its way home: when the weather turns, every",
+        "airborne drone turns back, and it only takes orders it could fly home from through a storm (twice the drain).",
+        "That limits it to the orders that are storm-proof with this fleet, which is why its count is low.",
+        "",
         f"## Robustness over {len(res['seeds'])} weather seeds ({', '.join(map(str, res['seeds']))})",
         "",
         "| Configuration | Delivered mean (min–max) | Crashed mean (min–max) | Efficiency mean (min–max) | Medical mean (min–max) |",
         "|---|---:|---:|---:|---:|",
     ]
-    for k in ("baseline", "max_service", "all_home"):
+    for k in ("baseline", "max_service", "all_home", "safe"):
         s = c[k]["summary"]
         f = lambda d, p=1: f"{d['mean']:.{p}f} ({d['min']}–{d['max']})"
         lines.append(f"| {c[k]['label']} | {f(s['delivered'])} | {f(s['crashed'])} | "
                      f"{s['efficiency']['mean']:.3f} ({s['efficiency']['min']:.3f}–{s['efficiency']['max']:.3f}) | "
                      f"{f(s['medical_delivered'])} |")
-    lines += ["", "### Per seed", "", "| Seed | Baseline | Ours: most deliveries | Ours: every drone home |", "|---:|---:|---:|---:|"]
+    lines += ["", "### Per seed", "", "| Seed | Baseline | Ours: most deliveries | Ours: every drone home | Ours: safe mode |",
+              "|---:|---:|---:|---:|---:|"]
     for i, s in enumerate(res["seeds"]):
-        b, m, a = (c[k]["per_seed"][i] for k in ("baseline", "max_service", "all_home"))
+        b, m, a, z = (c[k]["per_seed"][i] for k in ("baseline", "max_service", "all_home", "safe"))
         lines.append(f"| {s} | {b['delivered']} ({b['crashed']} crashed) | {m['delivered']} ({m['crashed']} crashed) | "
-                     f"{a['delivered']} ({a['crashed']} crashed) |")
+                     f"{a['delivered']} ({a['crashed']} crashed) | {z['delivered']} ({z['crashed']} crashed) |")
     lines += [
         "",
         "## Context",
@@ -205,17 +211,18 @@ def chart_comparison(res: dict) -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     o = {k: v["official"] for k, v in res["configs"].items()}
-    rows = [("Starter baseline", o["baseline"]["delivered"], f"{o['baseline']['crashed']} crashes", STEEL),
+    rows = [("Ours: safe mode", o["safe"]["delivered"], f"{o['safe']['crashed']} crashes, storm-proof", "#6F8F7A"),
+            ("Starter baseline", o["baseline"]["delivered"], f"{o['baseline']['crashed']} crashes", STEEL),
             ("Best public attempt", BEST_PUBLIC, "0 crashes (reported)", SLATE),
             ("Ours: every drone home", o["all_home"]["delivered"], f"{o['all_home']['crashed']} crashes", "#C9B48A"),
             ("Ours: most deliveries", o["max_service"]["delivered"], f"{o['max_service']['crashed']} crashes", AMBER)]
-    fig, ax = plt.subplots(figsize=(11, 4.6), dpi=150)
+    fig, ax = plt.subplots(figsize=(11, 5.2), dpi=150)
     fig.patch.set_facecolor(PAPER)
     _style(ax)
     y = range(len(rows))
     ax.barh(list(y), [r[1] for r in rows], color=[r[3] for r in rows], height=0.56)
     for i, r in enumerate(rows):
-        light = r[3] in (STEEL,)
+        light = r[3] in (STEEL, "#6F8F7A")
         ax.text(r[1] - 2, i, f"{r[1]}", va="center", ha="right", fontsize=13, fontweight="bold",
                 color=PAPER if light else INK)
         ax.text(CEILING + 4, i, r[2], va="center", fontsize=11.5, color=SOFT)
@@ -243,7 +250,8 @@ def chart_over_time(res: dict) -> None:
     _style(ax)
     ax.axvspan(res["storm"][0], res["storm"][1], color="#9BA7B8", alpha=0.25, lw=0)
     ax.text(res["storm"][0] + 3, 196, "forced storm", color=STEEL, fontsize=10, va="top")
-    for k, color, lw in (("baseline", STEEL, 1.8), ("all_home", "#B89A5E", 1.8), ("max_service", AMBER, 2.6)):
+    for k, color, lw in (("baseline", STEEL, 1.8), ("safe", "#6F8F7A", 1.8), ("all_home", "#B89A5E", 1.8),
+                         ("max_service", AMBER, 2.6)):
         s = c[k]["series"]
         ax.plot(range(len(s)), s, color=color, lw=lw, label=f"{c[k]['label']} ({c[k]['official']['delivered']})")
     ax.axhline(CEILING, color=INK, ls=(0, (4, 4)), lw=1)
@@ -269,7 +277,8 @@ def chart_over_time(res: dict) -> None:
     wx.set_xlabel("tick", color=SOFT, fontsize=11)
     wx.legend(handles=[Patch(color=colors[k], label=k.lower()) for k in colors], ncol=3, frameon=False,
               loc="upper right", bbox_to_anchor=(1, -0.9), fontsize=10, labelcolor=SOFT)
-    fig.text(0.125, 0.02, "weather band: drones fly only in clear weather and wait in place otherwise",
+    fig.text(0.125, 0.02, "weather band: most-deliveries and every-drone-home wait in place outside clear weather; "
+             "safe mode flies home",
              color=SOFT, fontsize=10)
     fig.subplots_adjust(left=0.08, right=0.98, top=0.9, bottom=0.17)
     fig.savefig(OUT / "deliveries_over_time.png", facecolor=PAPER)

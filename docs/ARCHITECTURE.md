@@ -30,7 +30,7 @@ flowchart LR
 | Order Analyst | `agents/order_analyst.py` | Parses order text into typed `Order`s (priority, mass, destination) and returns the service queue. |
 | Resource Allocator | `agents/allocator.py` | Builds one trip for one drone: cheapest class, batching by cheapest insertion, round trips before one-way. |
 | Safety Auditor | `agents/auditor.py` | Approves or rejects every trip and every MOVE, using MCP tools against the live state. |
-| Tactical Dispatcher | `agents/dispatcher.py` | Runs each drone's trip as a state machine and proposes one action per drone per tick. Its trip table is the team's memory between ticks. |
+| Tactical Dispatcher | `agents/dispatcher.py` | Runs each drone's trip as a state machine and proposes one action per drone per tick. Its trip table is the team's memory between ticks. In safe mode it also runs the storm protocol (below). |
 | A2A bus | `a2a.py` | Validates envelopes (pydantic), routes them to registered methods, turns exceptions into JSON-RPC errors, and logs every message. |
 | MCP server | `mcp_server.py` | Holds the latest world state and answers world and physics questions (8 tools). |
 | MCP client | `mcp_client.py` | Synchronous wrapper with its own event loop thread. Transport is `inproc` (in-memory streams) or `stdio` (separate process). |
@@ -99,6 +99,35 @@ stateDiagram-v2
 
 `Holding` isn't stored. It is simply a tick where the drone's MOVE wasn't approved, so the drone stays put at zero cost.
 
+## Safe mode: the storm protocol
+
+With `KOVAI_MODE=safe`, mission control tells the dispatcher each tick whether the weather is bad (outside `KOVAI_FLY_IN`),
+and the dispatcher adds these phases:
+
+```mermaid
+stateDiagram-v2
+    Loading --> WaitingAtHub: bad weather, at the hub
+    WaitingAtHub --> Flying: weather clears
+    Flying --> StormReturn: bad weather, no medical stop next
+    Flying --> MedicalFinish: bad weather, next stop is medical
+    MedicalFinish --> StormReturn: auditor says it can't get home afterwards
+    MedicalFinish --> StormReturn: stop delivered
+    StormReturn --> Charging: at hub, parcels still on board
+    Charging --> Flying: battery = 100 and clear, trip resumes
+```
+
+- Every flight home in bad weather is an **emergency move**. `validate_moves` lets it fly in any weather, but budgets the
+  remaining route at the drain of the weather right now, so the auditor still has the last word.
+- A medical-finish move carries `fallback_home`. If the auditor holds it, mission control swaps it for an emergency move
+  home and runs a second pre-flight check on that.
+- Drones whose flight home is approved are reported to the dispatcher with `dispatch.abort_to_hub`, which marks the trip as
+  aborted and counts it (`storm_returns`).
+- Planning changes too: the allocator proposes only round trips that pass `world.storm_reserve_ok`, and the auditor checks
+  the same rule through `validate_mission(..., storm_reserve=True)`. The rule is (L + 2·|p|)·r ≤ battery − margin at every
+  stop p, where L is the distance flown to p and r the drone's drain per unit. L + 2·|p| is convex along each straight leg,
+  so checking the stops covers every point of the route. The reasoning and measured results are in
+  [DECISIONS.md](DECISIONS.md#10-safe-mode-plan-every-trip-to-survive-a-storm).
+
 ## A2A message format
 
 Every request and response is an `Envelope` (see `a2a.py`):
@@ -147,9 +176,9 @@ The server is `FastMCP("kovai-logistics")` from the official MCP Python SDK. Run
 | `world_state` | `fields?` | the stored state, or just the named fields | debugging, external clients |
 | `energy_model` | none | drain and speed multipliers, charge rate, arrival tolerance, per-class capacity, speed, rate, reach and efficiency ceiling | allocator, once |
 | `estimate_route_energy` | `routes[]` of `{rate, stops, return_home, start?, multiplier?}` | `[{length, energy}]` | external clients and tests (batch) |
-| `validate_mission` | `mission, margin, multiplier` | `{approved, reason, reserve_after}` | auditor, per proposal |
+| `validate_mission` | `mission, margin, multiplier, storm_reserve?` | `{approved, reason, reserve_after}`; with `storm_reserve`, one-way trips and trips that couldn't fly home through a storm are rejected | auditor, per proposal |
 | `point_of_no_return` | `drone_ids?, multiplier` | per drone: distance home, energy home, spare | external clients and tests |
-| `validate_moves` | `moves[], margin, fly_in, multiplier` | per move: approved, spare, reason | auditor, every tick |
+| `validate_moves` | `moves[]` (each may be `emergency`), `margin, fly_in, multiplier` | per move: approved, spare, reason. Emergency moves may fly in any weather, budgeted at the current weather's drain | auditor, every tick |
 | `fleet_capacity` | none | per class: total, at hub, flying, crashed | external clients and tests |
 
 Why `inproc` by default: both transports run the same server code over real MCP JSON-RPC. In-memory streams avoid process

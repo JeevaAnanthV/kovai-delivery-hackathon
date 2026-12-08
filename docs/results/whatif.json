@@ -91,5 +91,52 @@
   "crashed": 0,
   "parked": 0,
   "efficiency": 0.4904
+ },
+ {
+  "key": "given_safe",
+  "label": "The fleet as given, safe mode (storm-proof, every drone home)",
+  "mode": "safe",
+  "drones": 100,
+  "mix": {
+   "Speedster": 38,
+   "Standard": 28,
+   "Heavy": 34
+  },
+  "delivered": 34,
+  "crashed": 0,
+  "parked": 0,
+  "efficiency": 0.3467
+ },
+ {
+  "key": "plus25_lr12_safe",
+  "label": "Given fleet + 25 long-range Heavies (1.2%/unit), safe mode",
+  "mode": "safe",
+  "drones": 125,
+  "mix": {
+   "Speedster": 38,
+   "Standard": 28,
+   "Heavy": 34,
+   "HeavyLR12": 25
+  },
+  "delivered": 189,
+  "crashed": 0,
+  "parked": 0,
+  "efficiency": 0.6209
+ },
+ {
+  "key": "plus40_lr12_safe",
+  "label": "Given fleet + 40 long-range Heavies (1.2%/unit), safe mode",
+  "mode": "safe",
+  "drones": 140,
+  "mix": {
+   "Speedster": 38,
+   "Standard": 28,
+   "Heavy": 34,
+   "HeavyLR12": 40
+  },
+  "delivered": 200,
+  "crashed": 0,
+  "parked": 0,
+  "efficiency": 0.6232
  }
 ]

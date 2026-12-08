@@ -10,10 +10,15 @@ headless runner in `src/harness.py`, which mirrors `run_mission.py` tick for tic
 | Starter baseline | 84/200 | 16 | 0.260 | 19/43 | 79 |
 | Ours: most deliveries | 144/200 | 0 | 0.328 | 37/43 | 64 |
 | Ours: every drone home | 76/200 | 0 | 0.385 | 16/43 | 0 |
+| Ours: safe mode (storm-proof) | 34/200 | 0 | 0.347 | 8/43 | 0 |
 
 "Away from hub at end" counts drones that are not crashed but not at the hub: in the most-deliveries mode
 these are drones parked at a customer after a planned one-way trip, with charge left. In the baseline they
 are drones that stopped somewhere with no plan.
+
+Safe mode never has a drone in the air during a storm except on its way home: when the weather turns, every
+airborne drone turns back, and it only takes orders it could fly home from through a storm (twice the drain).
+That limits it to the orders that are storm-proof with this fleet, which is why its count is low.
 
 ## Robustness over 11 weather seeds (42, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9)
 
@@ -22,22 +27,23 @@ are drones that stopped somewhere with no plan.
 | Starter baseline | 79.9 (61–91) | 20.1 (10–42) | 0.252 (0.195–0.281) | 17.5 (14–19) |
 | Ours: most deliveries | 145.8 (144–148) | 0.0 (0–0) | 0.328 (0.327–0.328) | 37.0 (37–37) |
 | Ours: every drone home | 76.0 (76–76) | 0.0 (0–0) | 0.385 (0.385–0.385) | 16.0 (16–16) |
+| Ours: safe mode (storm-proof) | 34.0 (34–34) | 0.0 (0–0) | 0.322 (0.287–0.367) | 8.0 (8–8) |
 
 ### Per seed
 
-| Seed | Baseline | Ours: most deliveries | Ours: every drone home |
-|---:|---:|---:|---:|
-| 42 | 84 (16 crashed) | 144 (0 crashed) | 76 (0 crashed) |
-| 0 | 86 (17 crashed) | 148 (0 crashed) | 76 (0 crashed) |
-| 1 | 87 (15 crashed) | 144 (0 crashed) | 76 (0 crashed) |
-| 2 | 79 (19 crashed) | 144 (0 crashed) | 76 (0 crashed) |
-| 3 | 91 (10 crashed) | 148 (0 crashed) | 76 (0 crashed) |
-| 4 | 61 (42 crashed) | 144 (0 crashed) | 76 (0 crashed) |
-| 5 | 87 (11 crashed) | 144 (0 crashed) | 76 (0 crashed) |
-| 6 | 74 (23 crashed) | 148 (0 crashed) | 76 (0 crashed) |
-| 7 | 77 (23 crashed) | 148 (0 crashed) | 76 (0 crashed) |
-| 8 | 85 (13 crashed) | 144 (0 crashed) | 76 (0 crashed) |
-| 9 | 68 (32 crashed) | 148 (0 crashed) | 76 (0 crashed) |
+| Seed | Baseline | Ours: most deliveries | Ours: every drone home | Ours: safe mode |
+|---:|---:|---:|---:|---:|
+| 42 | 84 (16 crashed) | 144 (0 crashed) | 76 (0 crashed) | 34 (0 crashed) |
+| 0 | 86 (17 crashed) | 148 (0 crashed) | 76 (0 crashed) | 34 (0 crashed) |
+| 1 | 87 (15 crashed) | 144 (0 crashed) | 76 (0 crashed) | 34 (0 crashed) |
+| 2 | 79 (19 crashed) | 144 (0 crashed) | 76 (0 crashed) | 34 (0 crashed) |
+| 3 | 91 (10 crashed) | 148 (0 crashed) | 76 (0 crashed) | 34 (0 crashed) |
+| 4 | 61 (42 crashed) | 144 (0 crashed) | 76 (0 crashed) | 34 (0 crashed) |
+| 5 | 87 (11 crashed) | 144 (0 crashed) | 76 (0 crashed) | 34 (0 crashed) |
+| 6 | 74 (23 crashed) | 148 (0 crashed) | 76 (0 crashed) | 34 (0 crashed) |
+| 7 | 77 (23 crashed) | 148 (0 crashed) | 76 (0 crashed) | 34 (0 crashed) |
+| 8 | 85 (13 crashed) | 144 (0 crashed) | 76 (0 crashed) | 34 (0 crashed) |
+| 9 | 68 (32 crashed) | 148 (0 crashed) | 76 (0 crashed) | 34 (0 crashed) |
 
 ## Context
 

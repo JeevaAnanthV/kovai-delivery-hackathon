@@ -19,6 +19,18 @@ def test_no_crashes(seed):
     assert r["delivered"] >= 130
 
 
+SAFE_SEEDS = 6
+
+
+@pytest.mark.parametrize("seed", range(SAFE_SEEDS))
+def test_safe_mode_no_crashes_all_home(seed, monkeypatch):
+    monkeypatch.setenv("KOVAI_MODE", "safe")
+    r = run_headless(seed)
+    assert r["crashed"] == 0
+    assert r["away_from_hub_at_end"] == 0
+    assert r["delivered"] >= 34
+
+
 @pytest.mark.slow
 @pytest.mark.skipif(EXTENDED <= DEFAULT, reason="set KOVAI_SEEDS=50 for the long sweep")
 @pytest.mark.parametrize("seed", range(DEFAULT, max(EXTENDED, DEFAULT)))

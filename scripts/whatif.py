@@ -28,6 +28,7 @@ KINDS = {
     "Heavy": {"capacity": 10, "speed": 1, "discharge_rate": 5},
     "HeavyLR35": {"capacity": 10, "speed": 1, "discharge_rate": 3.5},   # long-range heavy: one-way reach 28.6
     "HeavyLR18": {"capacity": 10, "speed": 1, "discharge_rate": 1.8},   # long-range heavy: round trip to 27.7
+    "HeavyLR12": {"capacity": 10, "speed": 1, "discharge_rate": 1.2},   # long-range heavy: storm-proof to 27.6
 }
 BASE = {"Speedster": 38, "Standard": 28, "Heavy": 34}
 SCENARIOS = [
@@ -38,6 +39,9 @@ SCENARIOS = [
     ("plus30_lr35", "Given fleet + 30 long-range Heavies (3.5%/unit)", {**BASE, "HeavyLR35": 30}, "max_service"),
     ("plus25_lr18_home", "Given fleet + 25 long-range Heavies (1.8%/unit), every drone home",
      {**BASE, "HeavyLR18": 25}, "all_home"),
+    ("given_safe", "The fleet as given, safe mode (storm-proof, every drone home)", BASE, "safe"),
+    ("plus25_lr12_safe", "Given fleet + 25 long-range Heavies (1.2%/unit), safe mode", {**BASE, "HeavyLR12": 25}, "safe"),
+    ("plus40_lr12_safe", "Given fleet + 40 long-range Heavies (1.2%/unit), safe mode", {**BASE, "HeavyLR12": 40}, "safe"),
 ]
 
 
@@ -84,7 +88,12 @@ def main() -> None:
               "2. **To reach 100% while parking drones at customers:** add about 30 long-range Heavies (10 kg, 3.5%/unit).",
               "3. **To reach 100% with every drone back at the hub:** add 25 long-range Heavies that use 1.8%/unit. This also",
               "   lifts efficiency close to the 0.50 ceiling, because the long-range class is the cheapest per unit.",
-              "4. **Infrastructure alternative (needs an engine change, so not simulated):** a second charging pad in each",
+              "   (Drones still wait out storms in the air in this mode.)",
+              "4. **To reach 100% in safe mode** (no drone in the air in a storm except flying home, every trip able to fly",
+              "   home through a storm from any point, every drone home): add 40 long-range Heavies that use 1.2%/unit.",
+              "   25 of them reach 189. With the given fleet, safe mode is capped at 34: only 34 orders are close enough",
+              "   for a storm-proof round trip (3 x distance x rate within the battery).",
+              "5. **Infrastructure alternative (needs an engine change, so not simulated):** a second charging pad in each",
               "   outer sector would turn most one-way trips into round trips with the existing fleet.", "",
               "Drone prices aren't in the data, so this compares fleets by count and capability, not cost."]
     (out / "WHATIF.md").write_text("\n".join(lines) + "\n")
@@ -92,15 +101,18 @@ def main() -> None:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
-        fig, ax = plt.subplots(figsize=(11, 4.6), dpi=150)
+        fig, ax = plt.subplots(figsize=(12, 6.2), dpi=150)
         fig.patch.set_facecolor("#F7F5F0"); ax.set_facecolor("#F7F5F0")
         labels = [r["label"] for r in rows][::-1]
         vals = [r["delivered"] for r in rows][::-1]
-        colors = ["#4A5363" if r["key"] == "given" else ("#E08A1E" if r["delivered"] == 200 else "#C8B48A") for r in rows][::-1]
+        colors = ["#4A5363" if r["key"].startswith("given") else ("#E08A1E" if r["delivered"] == 200 else "#C8B48A")
+                  for r in rows][::-1]
         bars = ax.barh(labels, vals, color=colors, height=0.6)
         for b, v in zip(bars, vals):
-            ax.text(v - 2, b.get_y() + b.get_height() / 2, str(v), va="center", ha="right", fontsize=11, fontweight="bold",
-                    color="#F7F5F0" if v < 150 else "#0E1726")
+            inside = v >= 25
+            ax.text(v - 2 if inside else v + 2, b.get_y() + b.get_height() / 2, str(v), va="center",
+                    ha="right" if inside else "left", fontsize=11, fontweight="bold",
+                    color=("#F7F5F0" if v < 150 else "#0E1726") if inside else "#0E1726")
         ax.axvline(200, color="#0E1726", ls="--", lw=1.2)
         ax.set_xlim(0, 210); ax.set_xlabel("orders delivered out of 200 (seed 42, 0 crashes in every run)", color="#4A5363")
         ax.set_title("What it would take to deliver all 200 orders (proposal)", loc="left", fontsize=14, fontweight="bold", color="#0E1726")

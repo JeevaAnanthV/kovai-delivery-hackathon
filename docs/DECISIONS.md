@@ -3,6 +3,18 @@
 Short records of the choices that shape the solution: the context, what I chose, and what it costs. Numbers are from the
 full mission at seed 42 (the seed `run_mission.py` uses) unless stated otherwise.
 
+## Operating profiles at a glance
+
+| `KOVAI_MODE` | Delivered | Crashed | Drones home | In bad weather | Risk for a real operator |
+|---|---|---|---|---|---|
+| `max_service` (default) | 144 | 0 | 36 | hovers in place | 64 drones parked at customers; hovering through a storm is free here but not on real hardware |
+| `all_home` | 76 | 0 | 100 | hovers in place | the same hovering exposure |
+| `safe` | 34 | 0 | 100 | flies home, recharges, resumes | only 34 orders are storm-proof with this fleet (decision 10) |
+
+The starter's 84 for comparison: 51 of its deliveries were round-trip reachable and 33 were too far for the drone ever to
+return. It ends the day with 5 drones at the hub, 16 crashed and 79 stuck in the field, because after one step home the
+engine reports a drone as `IN_TRANSIT` and the starter's return rule only matches `IDLE`.
+
 ## 1. A deterministic core, with an LLM optional
 
 **Context.** The brief asks for agents with "actual reasoning", and recommends PydanticAI. The decisions here are matching,
@@ -25,6 +37,9 @@ use the worst multiplier among the allowed weathers, so the default plans at 1.0
 
 **Measured alternative.** `KOVAI_FLY_IN=CLEAR,WINDY` (budgets at 1.5×) still has zero crashes, but delivers 113 instead of 144, at
 efficiency 0.25 instead of 0.33. The extra flying time doesn't make up for the range lost to the 1.5× budget.
+
+**Cost.** Waiting in place is only safe because this engine charges nothing for a drone that doesn't move. A real drone burns
+battery to hover and is exposed to the storm while it does. Decision 10 is the answer for an operator who can't accept that.
 
 ## 3. One-way "final trips", and a 25-tick quiet window
 
@@ -69,7 +84,8 @@ and the greedy rule is easy to explain and to check.
 
 **Decision.** Every plan must end with at least 0.5% battery spare (`KOVAI_MARGIN`). The engine's physics is exact and drones
 only fly in the weather the plan assumes, so the margin only has to absorb floating-point rounding. A bigger "weather reserve" isn't
-needed, because the auditor holds drones instead of flying them through bad weather.
+needed in the default and `all_home` modes, because the auditor holds drones instead of flying them through bad weather.
+Safe mode adds a real weather reserve on top (decision 10).
 
 **Cost.** None measurable. A larger margin shortens every drone's reach.
 
@@ -93,6 +109,37 @@ and documented, so `pip install -r requirements.txt` gives a version this code w
 **Decision.** The engine may not be changed, and I left the runner alone too, so reviewers can run the official command and
 compare. Settings come from environment variables. `src/harness.py` copies the runner's loop for tests and multi-seed evaluation
 (same order injection, storm override and stop condition, no sleep). A test checks both files against the starter commit.
+
+## 10. Safe mode: plan every trip to survive a storm
+
+**Context.** Decision 2 leans on an engine quirk: hovering costs nothing. An operator flying real drones would rather have
+nothing in the air in a storm, and would want every drone able to get home whenever the weather turns.
+
+**Decision.** `KOVAI_MODE=safe` adds a storm protocol and storm-proof planning:
+
+- In bad weather (anything outside `KOVAI_FLY_IN`), drones at the hub don't launch, and every airborne drone turns for home
+  with its parcels (`dispatch.abort_to_hub`). Back at the hub it recharges to 100% and resumes the same trip once the weather
+  clears.
+- If the drone's next stop holds a medical order, it finishes that stop first, but only if the auditor confirms it can still
+  fly home in the current weather afterwards. Otherwise mission control swaps the move for a flight home.
+- Those flights are emergency moves: the auditor lets them fly in any weather, but budgets the whole remaining route at the
+  drain multiplier of the weather right now (2× in a storm).
+- The auditor approves only round trips that pass the storm reserve (`world.storm_reserve_ok`, through
+  `validate_mission(..., storm_reserve=True)`).
+
+**The storm-reserve maths.** A trip flies in clear weather at r % per unit. If a storm starts at point p after L units of
+flying, the drone has used L·r and needs 2·|p|·r more to get home. So the trip is safe if (L + 2·|p|)·r ≤ battery − margin
+at every point. Along a straight leg L grows linearly and |p| is convex, so L + 2·|p| is convex along the leg and peaks at
+one of its ends: checking each stop, plus the arrival home, covers every point between them. For a single stop at distance d
+the worst point is the stop itself, 3·d·r ≤ 99.5, which gives a reach of 16.6 units for a Speedster, 11.1 for a Standard and
+6.6 for a Heavy. Wind (1.5×) is milder than a storm, so the same reserve covers it.
+
+**Measured.** 34 delivered, 0 crashed, all 100 drones home, on seed 42 and on every other weather seed I ran (0–9). Exactly 34
+of the 200 orders lie within the storm-proof reach of a class that can lift them, so 34 is the ceiling for this fleet, and the
+planner hits it. Depending on the weather, a mission has between 2 and 20 turn-backs (drones sent home mid-trip).
+
+**Cost.** Service: 34 orders instead of 76 or 144. The fix is range rather than planning: adding 40 long-range heavy drones
+(10 kg, 1.2%/unit) brings safe mode to 200 / 200 with every drone home, and 25 of them reach 189 (`scripts/whatif.py`).
 
 ## Known limitations
 

@@ -12,6 +12,9 @@ only the fleet file changes (fleets saved in `data/whatif/`). Official seed 42.
 | Given fleet + 20 long-range Heavies (3.5%/unit) | 120 | max_service | **192/200** | 0 | 83 | 0.316 |
 | Given fleet + 30 long-range Heavies (3.5%/unit) | 130 | max_service | **200/200** | 0 | 88 | 0.319 |
 | Given fleet + 25 long-range Heavies (1.8%/unit), every drone home | 125 | all_home | **200/200** | 0 | 0 | 0.490 |
+| The fleet as given, safe mode (storm-proof, every drone home) | 100 | safe | **34/200** | 0 | 0 | 0.347 |
+| Given fleet + 25 long-range Heavies (1.2%/unit), safe mode | 125 | safe | **189/200** | 0 | 0 | 0.621 |
+| Given fleet + 40 long-range Heavies (1.2%/unit), safe mode | 140 | safe | **200/200** | 0 | 0 | 0.623 |
 
 ## Why the given fleet stops near 150
 
@@ -26,7 +29,12 @@ only the fleet file changes (fleets saved in `data/whatif/`). Official seed 42.
 2. **To reach 100% while parking drones at customers:** add about 30 long-range Heavies (10 kg, 3.5%/unit).
 3. **To reach 100% with every drone back at the hub:** add 25 long-range Heavies that use 1.8%/unit. This also
    lifts efficiency close to the 0.50 ceiling, because the long-range class is the cheapest per unit.
-4. **Infrastructure alternative (needs an engine change, so not simulated):** a second charging pad in each
+   (Drones still wait out storms in the air in this mode.)
+4. **To reach 100% in safe mode** (no drone in the air in a storm except flying home, every trip able to fly
+   home through a storm from any point, every drone home): add 40 long-range Heavies that use 1.2%/unit.
+   25 of them reach 189. With the given fleet, safe mode is capped at 34: only 34 orders are close enough
+   for a storm-proof round trip (3 x distance x rate within the battery).
+5. **Infrastructure alternative (needs an engine change, so not simulated):** a second charging pad in each
    outer sector would turn most one-way trips into round trips with the existing fleet.
 
 Drone prices aren't in the data, so this compares fleets by count and capability, not cost.
