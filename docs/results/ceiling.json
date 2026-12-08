@@ -1,0 +1,41 @@
+{
+ "classes": [
+  {
+   "type": "Speedster",
+   "capacity": 2.0,
+   "discharge": 2.0,
+   "count": 38
+  },
+  {
+   "type": "Standard",
+   "capacity": 5.0,
+   "discharge": 3.0,
+   "count": 28
+  },
+  {
+   "type": "Heavy",
+   "capacity": 10.0,
+   "discharge": 5.0,
+   "count": 34
+  }
+ ],
+ "cells": {
+  "Heavy|one_way": 65,
+  "Heavy|out_of_reach": 19,
+  "Heavy|round_trip": 12,
+  "Speedster|one_way": 2,
+  "Speedster|round_trip": 32,
+  "Standard|one_way": 34,
+  "Standard|round_trip": 36
+ },
+ "orders": 200,
+ "round_trip": 80,
+ "one_way_heavy_orders": 65,
+ "one_way_heavy_deliverable": 34,
+ "heavy_class": "Heavy",
+ "heavy_count": 34,
+ "one_way_other": 36,
+ "out_of_reach": 19,
+ "lost_to_drone_count": 31,
+ "bound": 150
+}
