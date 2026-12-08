@@ -1,119 +1,154 @@
-# 🛸 KovaiDelivery: The Autonomous Logistics Multi-Agent Challenge
+# KovaiDelivery: a four-agent drone fleet that never crashes
 
-[![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-blue?logo=github)](https://github.com/genorai-tech/kovai-delivery-hackathon)
+My solution to the [KovaiDelivery multi-agent challenge](https://github.com/genorai-tech/kovai-delivery-hackathon).
+Four agents (Order Analyst, Resource Allocator, Safety Auditor, Tactical Dispatcher) negotiate over an A2A
+JSON-RPC bus and ask an MCP server about the world and its physics. The engine and the mission runner are
+untouched.
 
-Welcome to **KovaiDelivery**. This isn't just a coding task; it’s an engineering challenge to build a robust, multi-agent system capable of managing a city-scale autonomous delivery fleet.
+## Results
 
----
+Full mission (100 drones, 200 orders, 1,000 ticks, storm from tick 100), unmodified `kovai_engine.py`:
 
-## 🧠 The Engineering Challenge: "The Kovai Efficiency Crisis"
-The city's logistics hub is overwhelmed. We have **200+ incoming orders** and **100 drones** of varying classes, but the operation is currently losing money due to inefficient scheduling and drone battery failures during weather spikes.
+| | Delivered | Crashed drones | Efficiency (distance ÷ battery) | Medical delivered |
+|---|---|---|---|---|
+| Starter baseline | 84 / 200 | 16 | 0.26 | — |
+| **This solution, `max_service` (default)** | **144 / 200** | **0** | **0.33** | 37 / 43 |
+| This solution, `all_home` (every drone ends at the hub) | 76 / 200 | 0 | 0.39 | 16 / 43 |
 
-**The core problem you must solve**: 
-> "If a sudden **STORMY** weather front hits the city at Tick 100, which 30% of high-priority medical deliveries can we still guarantee, and how must the remaining 70% of the fleet be re-routed to the Hub to avoid a 0% battery crash?"
+- Seed 42 is the seed `run_mission.py` uses. Across weather seeds 0–9 the default mode delivers 144–148 with zero crashes in every run. The safety test (`KOVAI_SEEDS=50 pytest tests/test_safety_seeds.py`) runs 50 weather sequences: zero crashes in all 50.
+  In `all_home` mode it delivers 76 every time (seeds 0–4), with zero crashes.
+- **About 150 is the most any solution can deliver** on this data without editing the engine, so 144 is about 96% of what's
+  possible. The proof is in [docs/results/CEILING.md](docs/results/CEILING.md).
+- The efficiency score can't go above 0.50 for any solution, because it equals 1 ÷ a drone's discharge rate when flying in clear weather
+  ([why](docs/ENGINE_FINDINGS.md#3-efficiency-has-a-hard-ceiling-of-050)).
 
-Your system must solve this by implementing:
-1. **Semantic Extraction**: Identify "Medical," "Urgent," or "Fragile" priorities from the unstructured text of `orders.csv`.
-2. **Combinatorial Matching**: Solve the "Drone-to-Order" matching problem—never send a 30kg Titan to deliver a 0.5kg document.
-3. **Predictive Energy Auditing**: Calculate the "Point of No Return" for every drone based on dynamic weather multipliers.
+![Deliveries compared](docs/results/deliveries_comparison.png)
 
----
+![Deliveries over the mission](docs/results/deliveries_over_time.png)
 
-## 🏗 Multi-Agent Architecture
-You are expected to design a team of specialized AI agents that collaborate using the **A2A (Agent-to-Agent)** communication pattern:
+![Replay during the storm: drones in the air hold position, the auditor's preflight approves nothing](docs/img/replay-t120-storm-hold.png)
 
-- **The Order Analyst**: Parses unstructured text orders, extracts mass/destination, and handles priority queueing.
-- **The Resource Allocator**: Matches the optimal drone spec (Speedster vs. Heavy) to the order mass and distance (The "Optimizer").
-- **The Tactical Dispatcher**: Manages the stateful mission lifecycle for each drone (MOVE -> PICKUP -> DELIVER).
-- **The Safety Auditor**: A specialized "Energy Watchdog" that validates flight plans against real-time weather to prevent battery crashes.
+More numbers, per seed and per priority, are in [docs/results/RESULTS.md](docs/results/RESULTS.md). A replay of the whole mission on a
+map, with every agent message, is in [docs/replay/index.html](docs/replay/index.html). Open it in a browser; it works offline.
 
----
+## Quick start
 
-## 🛠 Tech Stack & Protocols (Required)
-Your solution must implement the following industry standards:
+Requires Python 3.10+ (the MCP SDK needs it).
 
-### 1. Model Context Protocol (MCP)
-Build an **MCP Server** to expose your logistics data and the simulation engine to your agents. This allows your agents to "query" the world state and "probe" battery usage tools dynamically.
-
-### 2. A2A Protocol
-Ensure your agents communicate using a standardized JSON-RPC envelope. Every hand-off (e.g., Strategist to Dispatcher) must be a formal negotiation.
-
-### 3. PydanticAI (Recommended)
-We recommend using **PydanticAI** for building type-safe, reliable agentic flows that validate state transitions at every step.
-
----
-
-## 📊 The Sandbox (Datasets)
-We provide you with real-world logistics data in `data/`:
-- **Fleet Matrix**: 100+ drones with specific capacity, speed, and discharge metrics.
-- **Order Stream**: 200+ customer requests with varied mass and delivery coordinates.
-- **Weather Logs**: Tick-by-tick environmental conditions.
-
-## 🧭 Codebase Orientation
-To succeed in this challenge, you must understand how the three core components interact:
-
-### 1. The Engine (`src/simulation/kovai_engine.py`)
-This is the **"Source of Truth."** It simulates the physics of the world, manages drone battery drain, handles package mass, and injects random weather events. 
-*   **Rules**: You cannot modify this file. Your agent must interact with it by sending valid actions.
-*   **Physics**: Drones consume more battery when carrying heavy loads or flying through `STORMY` weather.
-
-### 2. The Mission Runner (`run_mission.py`)
-This is the **"Clock."** It initializes the simulation, loads the CSV datasets, and runs the `tick` loop.
-*   It passes the current `state` of the world to your agent every tick.
-*   It collects the `actions` your agent returns and applies them to the engine.
-
-### 3. The Agent (`src/agent/my_agent.py`)
-This is the **"AI Brain"** and your primary workspace.
-*   We have provided a **Heuristic Baseline**—a simple Python router that moves drones. 
-*   **Your Goal**: Delete the heuristic logic and replace it with a Multi-Agent system that uses actual reasoning and standardized protocols.
-
----
-
-## 🏗 What You Need to Implement
-Your final submission will be evaluated on your ability to transform a simple script into an industrial-grade agentic system:
-
-1.  **Define Agent Roles**: Implement the specialized roles (Order Analyst, Allocator, Dispatcher, Auditor) within your team.
-2.  **A2A Protocol**: Implement a communication layer where agents exchange JSON-RPC messages to negotiate tasks.
-3.  **MCP Integration**: (Advanced) Refactor the `KovaiMCPServer` into a formal MCP server that your agents "call" to get distance or battery estimates.
-4.  **Stateful Reasoning**: Ensure your agents don't just react to the current tick but maintain a "Memory" of active plans and validations.
-
----
-
-## ⚡ Quick Start: Running Your First Mission
-
-### 1. Setup Environment
-Ensure you have Python 3.8+ installed, then install the dependencies:
 ```bash
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+python run_mission.py          # the official runner, unchanged
+pytest                         # unit tests, MCP tests, full-mission and multi-seed safety tests
 ```
 
-### 2. Run the Heuristic Baseline
-We have provided a functional baseline so you can see the simulation in action immediately.
+Settings are environment variables, so `run_mission.py` stays exactly as shipped:
 
-**To run with a small sample (3 drones, 5 orders):**
-```bash
-python run_mission.py --fleet data/sample/fleet_sample.csv --orders data/sample/orders_sample.csv
+| Variable | Default | Meaning |
+|---|---|---|
+| `KOVAI_MODE` | `max_service` | `max_service` lets a drone make one final one-way trip and park at the customer. `all_home` brings every drone back to the hub. |
+| `KOVAI_MCP` | `inproc` | `inproc` runs the MCP server in this process over in-memory streams. `stdio` starts it as a separate process. Both speak real MCP. |
+| `KOVAI_FLY_IN` | `CLEAR` | The weathers drones may fly in, e.g. `CLEAR,WINDY`. Battery budgets use the worst multiplier in the list. |
+| `KOVAI_MARGIN` | `0.5` | Battery % kept spare at the end of every plan. |
+| `KOVAI_TRACE` | `runs/latest.jsonl` | Where the replay trace goes; set it to an empty string to turn it off. |
+| `KOVAI_QUIET` | `0` | `1` hides the per-decision log lines. |
+
+Example: `KOVAI_MODE=all_home KOVAI_MCP=stdio python run_mission.py`
+
+## How it works
+
+```
+             ┌──────────────── A2A bus (JSON-RPC 2.0, every message logged) ────────────────┐
+             │                                                                              │
+     Order Analyst ──► Resource Allocator ──► Safety Auditor ──► Tactical Dispatcher ──► engine
+             │                                      │
+             └─────────── MCP server: world state + physics tools (official Python SDK) ────┘
 ```
 
-**To run the full City-Scale challenge (100 drones, 200 orders):**
-```bash
-python run_mission.py
+Each tick, mission control:
+
+1. pushes the world state to the MCP server (`sync_world`);
+2. asks the **Order Analyst** to parse new orders and return the queue: medical first, then urgent, express, fragile, standard, nearest first within each;
+3. for every drone waiting at the hub with a full battery, asks the **Resource Allocator** for a trip. The **Safety Auditor** checks it
+   through MCP (`validate_mission`). If the auditor rejects it, the allocator tries again, up to three rounds. Once approved, the
+   **Tactical Dispatcher** takes it on;
+4. asks the dispatcher for one action per drone, and sends every MOVE to the auditor for a pre-flight check (`validate_moves`);
+5. hands the approved actions to the engine. A MOVE the auditor holds is skipped, and that drone waits in place, which uses no battery.
+
+The core rule fits in one line, and it is why nothing crashes:
+
+> A drone moves only if the weather right now is one we fly in, and its battery covers the **entire rest of its route** (including the
+> way home on a round trip) plus 0.5%.
+
+Planning choices:
+
+- **Cheapest class first.** Efficiency is 1 ÷ discharge rate, so each order goes to the lowest-drain class that can lift it:
+  Speedster up to 2 kg, Standard up to 5 kg, Heavy above that.
+- **Batching.** A trip starts from the highest-priority order the drone can reach. Nearby orders are added by cheapest insertion
+  while the load fits and the whole route stays within the battery.
+- **Round trips first.** A one-way trip is that drone's last trip, and it only starts once no open order can still be done as a round
+  trip and no new order has arrived for 25 ticks.
+
+The MCP server has 8 tools: `sync_world`, `world_state`, `energy_model`, `estimate_route_energy`, `validate_mission`,
+`point_of_no_return`, `validate_moves` and `fleet_capacity`. Diagrams, the message format and the tool reference are in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## What the engine really does
+
+Reading `kovai_engine.py` turned up five things the brief doesn't say. They shaped the design. Details, line numbers and
+reproductions are in [docs/ENGINE_FINDINGS.md](docs/ENGINE_FINDINGS.md).
+
+1. **A drone that doesn't move uses no battery, and the agent sees the weather before it acts.** Waiting out a storm costs
+   nothing.
+2. **The weight a drone carries doesn't affect battery drain**, despite what the README says. Drain is distance × discharge rate ×
+   weather multiplier.
+3. **Efficiency has a hard ceiling of 0.50**: 1 ÷ discharge rate for the cheapest drone (Speedster, 2%/unit).
+4. **The JSON trap.** A target sent through JSON comes back as the list `[0, 0]`. The engine checks the hub with `== (0, 0)`, so that
+   drone can never charge or pick up again. Every target is turned back into a tuple at the engine boundary.
+5. **The agent can change the weather.** Weather is drawn from Python's shared `random` generator, so any `random` call in the agent
+   changes the weather that follows. Nothing in this solution calls `random`, so a seed always gives the same mission.
+
+The storm also doesn't end exactly at tick 150. After the override stops, the weather stays stormy until the next random change.
+
+## Trade-offs I chose, and the alternatives
+
+- **Parking drones at customers (`max_service`).** 101 orders can only be reached one-way. A drone that delivers one and parks
+  with charge left isn't crashed, so the default allows it, once per drone, as its final trip. If the fleet must end the day at the
+  hub, `KOVAI_MODE=all_home` gives 76 deliveries (the round-trip ceiling is 80).
+- **Flying only in clear weather.** Waiting is free, so the default never flies in wind or storm. With `KOVAI_FLY_IN=CLEAR,WINDY` the
+  fleet still has zero crashes (budgets use the 1.5× wind multiplier), but it delivers fewer (113) at lower efficiency (0.25).
+- **No LLM in the loop.** The order text follows a single fixed pattern, so a strict parser reads it exactly, and the run
+  stays fast and repeatable. The Order Analyst has a `classifier` hook for messier text.
+
+Each decision has a short write-up in [docs/DECISIONS.md](docs/DECISIONS.md), including the limitations and what I'd do with more time.
+
+## Project layout
+
+```
+run_mission.py                 official runner (unchanged)
+src/simulation/kovai_engine.py engine (unchanged; a test checks its hash)
+src/agent/
+  my_agent.py                  KovaiAgent, the entry point run_mission.py imports
+  mission_control.py           one tick of the team: the order of messages, and the trace
+  agents/order_analyst.py      parses order text, priority queue
+  agents/allocator.py          builds trips: class matching, batching, one-way policy
+  agents/auditor.py            approves trips and every move (via MCP)
+  agents/dispatcher.py         per-drone trip state machine (its memory between ticks)
+  a2a.py                       JSON-RPC 2.0 envelope, bus and message log
+  mcp_server.py                MCP server (FastMCP) with the world and physics tools
+  mcp_client.py                sync client: in-process or stdio transport
+  models.py                    pydantic models for orders, drones, trips, verdicts, actions
+  world.py                     the engine's physics written down once
+  config.py, trace.py          settings and the replay trace writer
+src/harness.py                 headless copy of the run loop for tests and evaluation
+scripts/                       evaluation, ceiling analysis, replay builder
+tests/                         pytest suite
+docs/                          architecture, engine findings, decisions, results, replay
 ```
 
-### 3. Start Building
-Open `src/agent/my_agent.py`. You will see the `orchestrate` method where the baseline logic lives. Your mission is to delete this heuristic code and implement your Multi-Agent system.
+## The challenge
 
-## 👨‍⚖️ Judging Criteria
-- **Architecture Maturity**: How well did you use A2A and MCP?
-- **Efficiency Score**: (Total Distance / Total Battery Used).
-- **Service Level**: Percentage of orders fulfilled.
-- **Validation**: Did your Auditor prevent any drone crashes?
-
----
-
-## 🎯 Scoring & Goal
-Minimize **Cost** while maximizing **Speed**.
-- **Efficiency Score**: (Total Distance / Total Battery Used) - *Higher is better!*
-- **Service Level**: Percentage of delivered orders.
-- **Reliability**: Don't let your drones crash (0% battery)!
-
+The original brief: route 100 drones of three classes to 200 orders around a hub, through a forced storm at tick 100, with
+specialised agents that talk A2A (JSON-RPC) and use an MCP server. It is judged on architecture, efficiency (distance ÷ battery),
+the share of orders delivered, and zero crashes. The starter repository, engine and data are from
+[genorai-tech/kovai-delivery-hackathon](https://github.com/genorai-tech/kovai-delivery-hackathon).
