@@ -47,7 +47,6 @@ That limits it to the orders that are storm-proof with this fleet, which is why 
 
 ## Context
 
-- Best public attempt found on GitHub: 116/200 (srivishnu21, from their own write-up).
 - Upper bound for this data set: about 150/200 (see [CEILING.md](CEILING.md)).
 - Efficiency cannot exceed 0.50 with this engine (the Speedster's 1 / discharge rate).
 

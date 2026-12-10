@@ -21,6 +21,27 @@ Its 34 is not a planning shortfall: it is exactly the number of orders a drone i
 reserve (the maths is [below](#the-storm-reserve-safe-mode)). [The path to 200 safely](#the-path-to-200-safely) shows the
 fleet change that lifts safe mode to 200 / 200.
 
+### The brief's storm question, answered directly
+
+> *If a storm hits at tick 100, which 30% of medical deliveries can we still guarantee, and how must the rest of the
+> fleet be re-routed to the hub to avoid a crash?*
+
+- **8 of the 43 medical orders (19%) can be guaranteed with this fleet, not 30%.** "Guaranteed" means the drone carrying
+  it could turn for home through a storm from any point of its trip and still land with charge left. The other 35
+  are beyond that reach for every drone class that can lift them. Promising 30% would mean flying drones that can't
+  get home if the storm catches them on the far side, so I report 19% and show the fleet change that raises it
+  ([The path to 200 safely](#the-path-to-200-safely)).
+- **Re-routing (safe mode):** when the storm reaches the fleet at tick 100, 4 drones are in the air. All 4 turn for the
+  hub and are home by tick 110. Across the whole mission no drone flies a single move away from the hub in a storm,
+  the lowest battery any drone reaches is 17.5%, and nothing crashes. Safe mode delivers exactly the 8 guaranteed
+  medical orders, and a test checks that the two sets match.
+- In the other two profiles, drones out in the field hold position through the storm instead (9 are away from the hub
+  at tick 100, and no drone moves in stormy weather all mission), which the engine allows for free but real hardware
+  wouldn't.
+
+The order list, the fleet at the moment the storm hits in each profile, and the script are in
+[docs/results/STORM.md](docs/results/STORM.md) (`python scripts/storm_question.py`).
+
 ### What the starter's 84 really costs
 
 The starter delivers 84 orders, more than `all_home` and safe mode. But I traced its run at seed 42, and most of those
@@ -235,7 +256,7 @@ src/agent/
   world.py                     the engine's physics written down once
   config.py, trace.py          settings and the replay trace writer
 src/harness.py                 headless copy of the run loop for tests and evaluation
-scripts/                       evaluation, ceiling analysis, replay builder
+scripts/                       evaluation, ceiling analysis, storm question, fleet proposal, replay builder
 tests/                         pytest suite
 docs/                          architecture, engine findings, decisions, results, replay
 ```

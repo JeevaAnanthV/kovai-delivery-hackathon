@@ -26,7 +26,6 @@ from src.harness import STORM, run_headless  # noqa: E402
 
 OUT = ROOT / "docs" / "results"
 BASELINE_COMMIT = "8c0859c"          # the starter repo as published by Genorai
-BEST_PUBLIC = 116                    # srivishnu21/kovai-delivery-hackathon, docs/SOLUTION.md (read 8 Dec 2026)
 CEILING = 150                        # see scripts/ceiling.py / docs/results/CEILING.md
 OFFICIAL_SEED = 42
 EXTRA_SEEDS = list(range(10))
@@ -185,7 +184,6 @@ def write_markdown(res: dict) -> None:
         "",
         "## Context",
         "",
-        f"- Best public attempt found on GitHub: {BEST_PUBLIC}/200 (srivishnu21, from their own write-up).",
         f"- Upper bound for this data set: about {CEILING}/200 (see [CEILING.md](CEILING.md)).",
         "- Efficiency cannot exceed 0.50 with this engine (the Speedster's 1 / discharge rate).",
         "",
@@ -213,7 +211,6 @@ def chart_comparison(res: dict) -> None:
     o = {k: v["official"] for k, v in res["configs"].items()}
     rows = [("Ours: safe mode", o["safe"]["delivered"], f"{o['safe']['crashed']} crashes, storm-proof", "#6F8F7A"),
             ("Starter baseline", o["baseline"]["delivered"], f"{o['baseline']['crashed']} crashes", STEEL),
-            ("Best public attempt", BEST_PUBLIC, "0 crashes (reported)", SLATE),
             ("Ours: every drone home", o["all_home"]["delivered"], f"{o['all_home']['crashed']} crashes", "#C9B48A"),
             ("Ours: most deliveries", o["max_service"]["delivered"], f"{o['max_service']['crashed']} crashes", AMBER)]
     fig, ax = plt.subplots(figsize=(11, 5.2), dpi=150)

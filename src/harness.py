@@ -26,8 +26,11 @@ STORM = (100, 150)
 
 def run_headless(seed: int = 42, make_agent: Optional[Callable[[], object]] = None,
                  fleet_path: str = "data/fleet.csv", orders_path: str = "data/orders.csv",
-                 quiet: bool = True) -> dict:
-    """Run one full mission and return its metrics. `make_agent` defaults to our KovaiAgent."""
+                 quiet: bool = True, observer: Optional[Callable[[int, KovaiSim], None]] = None) -> dict:
+    """Run one full mission and return its metrics. `make_agent` defaults to our KovaiAgent.
+
+    `observer(t, sim)`, if given, is called after every tick with the engine (read-only use: analysis scripts).
+    """
     if make_agent is None:
         from src.agent.my_agent import KovaiAgent
         make_agent = KovaiAgent
@@ -47,6 +50,8 @@ def run_headless(seed: int = 42, make_agent: Optional[Callable[[], object]] = No
             actions = agent.decide(state)
             weather = "STORMY" if STORM[0] <= t <= STORM[1] else None
             state = sim.step(actions=actions, weather_override=weather)
+            if observer is not None:
+                observer(t, sim)
             if state["stats"]["deliveries"] == len(orders) and all(d["load"] == 0 for d in state["drones"].values()):
                 ticks = t
                 break
